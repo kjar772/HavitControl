@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "havitcontrol-tracker",
+        "Name": "HavitControl Window Tracker",
+        "Description": "Wykrywanie aktywnej aplikacji dla HavitControl",
+        "Version": "1.0",
+        "License": "MIT"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "KPackageStructure": "KWin/Script"
+}

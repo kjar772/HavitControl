@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -eu
+
+modprobe usbhid || true
+
+for iface in /sys/bus/usb/devices/*:1.1; do
+    [[ -f "$iface/bInterfaceNumber" ]] || continue
+    name="${iface##*/}"
+    parent="/sys/bus/usb/devices/${name%%:*}"
+
+    [[ -r "$parent/idVendor" && -r "$parent/idProduct" ]] || continue
+    [[ "$(cat "$parent/idVendor")" == "258a" ]] || continue
+    [[ "$(cat "$parent/idProduct")" == "1007" ]] || continue
+    [[ "$(cat "$iface/bInterfaceNumber")" == "01" ]] || continue
+    [[ "$(cat "$iface/bInterfaceClass")" == "03" ]] || continue
+    [[ "$(cat "$iface/bInterfaceProtocol")" == "01" ]] || continue
+
+    if [[ ! -L "$iface/driver" ]]; then
+        echo "HavitControl: podpinam interfejs $name do usbhid."
+        printf '%s\n' "$name" > /sys/bus/usb/drivers/usbhid/bind
+    fi
+
+    for attempt in {1..50}; do
+        if [[ -e /dev/input/by-id/usb-SINOWEALTH_Wired_Gaming_Mouse-if01-hidraw ]]; then
+            echo "HavitControl: interfejs myszy gotowy."
+            exit 0
+        fi
+        sleep 0.2
+    done
+
+    echo "HavitControl: nie znaleziono stabilnej ścieżki hidraw." >&2
+    exit 1
+done
+
+echo "HavitControl: nie znaleziono myszy SINOWEALTH 258a:1007." >&2
+exit 1
