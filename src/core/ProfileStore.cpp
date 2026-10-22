@@ -69,6 +69,32 @@ ButtonBinding ButtonBinding::fromJson(const QJsonObject &json)
     return binding;
 }
 
+QJsonObject RgbSettings::toJson() const
+{
+    return {
+        {"enabled", enabled},
+        {"effect", qBound(0, effect, 9)},
+        {"brightness", qBound(0, brightness, 100)},
+        {"speed", qBound(0, speed, 100)},
+        {"red", qBound(0, red, 255)},
+        {"green", qBound(0, green, 255)},
+        {"blue", qBound(0, blue, 255)}
+    };
+}
+
+RgbSettings RgbSettings::fromJson(const QJsonObject &json)
+{
+    RgbSettings settings;
+    settings.enabled = json.value("enabled").toBool(true);
+    settings.effect = qBound(0, json.value("effect").toInt(2), 9);
+    settings.brightness = qBound(0, json.value("brightness").toInt(100), 100);
+    settings.speed = qBound(0, json.value("speed").toInt(50), 100);
+    settings.red = qBound(0, json.value("red").toInt(255), 255);
+    settings.green = qBound(0, json.value("green").toInt(0), 255);
+    settings.blue = qBound(0, json.value("blue").toInt(0), 255);
+    return settings;
+}
+
 QJsonObject MouseProfile::toJson() const
 {
     QJsonArray apps;
@@ -83,7 +109,8 @@ QJsonObject MouseProfile::toJson() const
         {"name", name},
         {"applicationPatterns", apps},
         {"buttonBindings", buttonBindings},
-        {"macros", macroArray}
+        {"macros", macroArray},
+        {"rgb", rgb.toJson()}
     };
 }
 
@@ -91,6 +118,7 @@ MouseProfile MouseProfile::fromJson(const QJsonObject &json)
 {
     MouseProfile profile;
     profile.name = json.value("name").toString("Nowy profil");
+    profile.rgb = RgbSettings::fromJson(json.value("rgb").toObject());
 
     for (const auto &value :
          json.value("applicationPatterns").toArray()) {

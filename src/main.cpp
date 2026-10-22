@@ -1,5 +1,9 @@
 
 #include <QApplication>
+#include <QCheckBox>
+#include <QColor>
+#include <QColorDialog>
+#include <QFormLayout>
 #include <QComboBox>
 #include <QFont>
 #include <QHBoxLayout>
@@ -10,6 +14,7 @@
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTabWidget>
@@ -133,8 +138,50 @@ public:
         macrosLayout->addWidget(eventTable, 1);
         macrosLayout->addLayout(eventButtons);
 
+        // Tab: RGB settings (local profile configuration only)
+        auto *rgbPage = new QWidget;
+        auto *rgbLayout = new QVBoxLayout(rgbPage);
+        auto *rgbForm = new QFormLayout;
+
+        rgbEnabled = new QCheckBox("Włączone");
+        rgbEffect = new QComboBox;
+        rgbEffect->addItems({
+            "Brak efektu",
+            "Kolorowy przepływ",
+            "Stały kolor",
+            "Oddychanie",
+            "Ogon",
+            "Neon",
+            "Stałe wielokolorowe",
+            "Migotanie",
+            "Przepływ",
+            "Fala"
+        });
+
+        rgbBrightness = new QSpinBox;
+        rgbBrightness->setRange(0, 100);
+        rgbBrightness->setSuffix(" %");
+
+        rgbSpeed = new QSpinBox;
+        rgbSpeed->setRange(0, 100);
+        rgbSpeed->setSuffix(" %");
+
+        rgbColorButton = new QPushButton;
+        rgbForm->addRow("Podświetlenie:", rgbEnabled);
+        rgbForm->addRow("Efekt:", rgbEffect);
+        rgbForm->addRow("Jasność:", rgbBrightness);
+        rgbForm->addRow("Szybkość:", rgbSpeed);
+        rgbForm->addRow("Kolor podstawowy:", rgbColorButton);
+
+        rgbLayout->addLayout(rgbForm);
+        rgbLayout->addWidget(new QLabel(
+            "Ustawienia są zapisywane w profilu aplikacji. "
+            "Na tym etapie nie są wysyłane do myszy."));
+        rgbLayout->addStretch();
+
         tabs->addTab(buttonsPage, "Przyciski");
         tabs->addTab(macrosPage, "Makra");
+        tabs->addTab(rgbPage, "RGB");
 
         status = new QLabel;
         status->setWordWrap(true);
@@ -156,6 +203,7 @@ public:
             saveStore();
             refreshButtons();
             refreshMacros();
+            refreshRgb();
         });
         connect(appPatterns, &QLineEdit::editingFinished,
                 this, [this]() {
@@ -183,6 +231,35 @@ public:
                 this, [this]() { renameCurrentProfile(); });
         connect(deleteProfile, &QPushButton::clicked,
                 this, [this]() { deleteCurrentProfile(); });
+
+        connect(rgbEnabled, &QCheckBox::toggled,
+                this, [this](bool) { saveRgbSettings(); });
+        connect(rgbEffect, &QComboBox::currentIndexChanged,
+                this, [this](int) { saveRgbSettings(); });
+        connect(rgbBrightness, &QSpinBox::valueChanged,
+                this, [this](int) { saveRgbSettings(); });
+        connect(rgbSpeed, &QSpinBox::valueChanged,
+                this, [this](int) { saveRgbSettings(); });
+        connect(rgbColorButton, &QPushButton::clicked,
+                this, [this]() {
+            auto *profile = currentProfile();
+            if (!profile)
+                return;
+
+            const auto &rgb = profile->rgb;
+            const QColor initial(rgb.red, rgb.green, rgb.blue);
+            const QColor chosen = QColorDialog::getColor(
+                initial, this, "Wybierz kolor RGB");
+
+            if (!chosen.isValid())
+                return;
+
+            profile->rgb.red = chosen.red();
+            profile->rgb.green = chosen.green();
+            profile->rgb.blue = chosen.blue();
+            refreshRgb();
+            saveStore();
+        });
 
         connect(editButton1, &QPushButton::clicked,
                 this, [this]() { editBinding("275"); });
@@ -224,6 +301,11 @@ private:
     QTableWidget *eventTable = nullptr;
     QLabel *buttonLabels[2] = {};
     QLabel *status = nullptr;
+    QCheckBox *rgbEnabled = nullptr;
+    QComboBox *rgbEffect = nullptr;
+    QSpinBox *rgbBrightness = nullptr;
+    QSpinBox *rgbSpeed = nullptr;
+    QPushButton *rgbColorButton = nullptr;
 
     MouseProfile *currentProfile()
     {
@@ -282,6 +364,48 @@ private:
         }
     }
 
+    void refreshRgb()
+    {
+        auto *profile = currentProfile();
+        if (!profile)
+            return;
+
+        const auto &rgb = profile->rgb;
+        rgbEnabled->blockSignals(true);
+        rgbEffect->blockSignals(true);
+        rgbBrightness->blockSignals(true);
+        rgbSpeed->blockSignals(true);
+
+        rgbEnabled->setChecked(rgb.enabled);
+        rgbEffect->setCurrentIndex(rgb.effect);
+        rgbBrightness->setValue(rgb.brightness);
+        rgbSpeed->setValue(rgb.speed);
+
+        const QColor color(rgb.red, rgb.green, rgb.blue);
+        rgbColorButton->setText(color.name().toUpper());
+        rgbColorButton->setStyleSheet(
+            QString("background-color: %1;").arg(color.name()));
+
+        rgbEnabled->blockSignals(false);
+        rgbEffect->blockSignals(false);
+        rgbBrightness->blockSignals(false);
+        rgbSpeed->blockSignals(false);
+    }
+
+    void saveRgbSettings()
+    {
+        auto *profile = currentProfile();
+        if (!profile)
+            return;
+
+        profile->rgb.enabled = rgbEnabled->isChecked();
+        profile->rgb.effect = rgbEffect->currentIndex();
+        profile->rgb.brightness = rgbBrightness->value();
+        profile->rgb.speed = rgbSpeed->value();
+
+        saveStore();
+    }
+
     void refreshProfiles()
     {
         profileCombo->blockSignals(true);
@@ -302,6 +426,7 @@ private:
             appPatterns->setText(
                 profile->applicationPatterns.join(", "));
         }
+        refreshRgb();
     }
 
     void refreshButtons()

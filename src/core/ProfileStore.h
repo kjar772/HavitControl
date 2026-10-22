@@ -34,12 +34,27 @@ struct ButtonBinding
     static ButtonBinding fromJson(const QJsonObject &json);
 };
 
+struct RgbSettings
+{
+    bool enabled = true;
+    int effect = 2;
+    int brightness = 100;
+    int speed = 50;
+    int red = 255;
+    int green = 0;
+    int blue = 0;
+
+    QJsonObject toJson() const;
+    static RgbSettings fromJson(const QJsonObject &json);
+};
+
 struct MouseProfile
 {
     QString name;
     QStringList applicationPatterns;
     QJsonObject buttonBindings;
     QVector<Macro> macros;
+    RgbSettings rgb;
 
     QJsonObject toJson() const;
     static MouseProfile fromJson(const QJsonObject &json);
