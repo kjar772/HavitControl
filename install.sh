@@ -14,13 +14,13 @@ if ! command -v sudo >/dev/null 2>&1; then
     exit 1
 fi
 
-if [[ ! -f /etc/arch-release ]]; then
-    echo "Ten instalator jest przeznaczony dla Arch Linux i CachyOS."
+if ! command -v systemctl >/dev/null 2>&1; then
+    echo "HavitControl wymaga systemd do uruchamiania usługi myszy."
     exit 1
 fi
 
 if [[ "$XDG_CURRENT_DESKTOP" != *KDE* && "$XDG_SESSION_DESKTOP" != *KDE* ]]; then
-    echo "Ostrzeżenie: nie wykryto sesji KDE Plasma. Integracja KWin może nie działać."
+    echo "Informacja: nie wykryto sesji KDE Plasma. Automatyczne profile przez KWin będą wyłączone."
 fi
 
 if [[ ! -f "$ROOT_DIR/CMakeLists.txt" ||
@@ -43,7 +43,42 @@ CONFIG_FILE="$CONFIG_DIR/profiles.json"
 RUNTIME_FILE="/run/user/$USER_UID/havitcontrol-active-window"
 
 echo "==> Instalowanie zależności..."
-sudo pacman -S --needed cmake base-devel qt6-base libusb pkgconf python-evdev
+if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    source /etc/os-release
+fi
+
+install_packages() {
+    local manager="$1"
+    shift
+    case "$manager" in
+        pacman) sudo pacman -S --needed "$@" ;;
+        apt) sudo apt-get install -y "$@" ;;
+        dnf) sudo dnf install -y "$@" ;;
+        zypper) sudo zypper --non-interactive install "$@" ;;
+        *)
+            echo "Nieznany menedżer pakietów. Zainstaluj ręcznie: $*"
+            exit 1
+            ;;
+    esac
+}
+
+if command -v pacman >/dev/null 2>&1; then
+    install_packages pacman cmake base-devel qt6-base libusb pkgconf python-evdev
+elif command -v apt-get >/dev/null 2>&1; then
+    install_packages apt cmake build-essential qt6-base-dev libusb-1.0-0-dev \
+        pkg-config python3-evdev
+elif command -v dnf >/dev/null 2>&1; then
+    install_packages dnf cmake gcc-c++ make qt6-qtbase-devel libusb1-devel \
+        pkgconf-pkg-config python3-evdev
+elif command -v zypper >/dev/null 2>&1; then
+    install_packages zypper cmake gcc-c++ make libqt6-qtbase-devel \
+        libusb-1_0-devel pkg-config python3-evdev
+else
+    echo "Nie znaleziono pacman, apt-get, dnf ani zypper."
+    echo "Zainstaluj ręcznie: CMake, Qt6 Widgets/DBus, libusb, pkg-config i python3-evdev."
+    exit 1
+fi
 
 echo "==> Budowanie HavitControl..."
 cmake -S "$ROOT_DIR" -B "$ROOT_DIR/build" -DCMAKE_BUILD_TYPE=Release
@@ -195,6 +230,6 @@ echo "Instalacja zakończona."
 echo "Uruchom HavitControl z menu aplikacji."
 echo "Konfiguracja: $CONFIG_FILE"
 echo "Jeśli śledzenie aktywnego okna nie działa, wyloguj się i zaloguj ponownie do KDE."
-if [[ ! -e /dev/input/by-id/usb-SINOWEALTH_Wired_Gaming_Mouse-if01-hidraw ]]; then
+if ! compgen -G "/dev/input/by-id/usb-SINOWEALTH*if01-hidraw" >/dev/null; then
     echo "UWAGA: nie wykryto myszy. Podłącz ją i sprawdź: systemctl status havit-buttons.service"
 fi

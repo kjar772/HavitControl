@@ -21,7 +21,7 @@ for iface in /sys/bus/usb/devices/*:1.1; do
     fi
 
     for attempt in {1..50}; do
-        if [[ -e /dev/input/by-id/usb-SINOWEALTH_Wired_Gaming_Mouse-if01-hidraw ]]; then
+        if compgen -G "/dev/input/by-id/usb-SINOWEALTH*if01-hidraw" >/dev/null; then
             echo "HavitControl: interfejs myszy gotowy."
             exit 0
         fi

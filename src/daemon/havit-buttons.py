@@ -8,6 +8,7 @@ import threading
 import queue
 import importlib.util
 import select
+import glob
 
 from evdev import UInput, ecodes as e
 
@@ -18,10 +19,7 @@ _device_spec = importlib.util.spec_from_file_location(
 _device = importlib.util.module_from_spec(_device_spec)
 _device_spec.loader.exec_module(_device)
 
-DEVICE = (
-    "/dev/input/by-id/"
-    "usb-SINOWEALTH_Wired_Gaming_Mouse-if01-hidraw"
-)
+DEVICE = os.environ.get("HAVITCONTROL_DEVICE", "")
 
 CONFIG = os.environ.get(
     "HAVITCONTROL_CONFIG",
@@ -150,6 +148,22 @@ def load_profile():
     return bindings, macros, profile.get("rgb", {}), profile.get("dpi", 1000)
 
 
+def find_button_device():
+    """Find the MS814 keyboard-side HID interface across udev naming styles."""
+    candidates = []
+    if DEVICE:
+        candidates.append(DEVICE)
+    candidates.extend(glob.glob(
+        "/dev/input/by-id/usb-SINOWEALTH*if01-hidraw"
+    ))
+    candidates.extend(glob.glob("/dev/input/by-id/*258A*if01-hidraw"))
+
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return ""
+
+
 def apply_hardware(rgb, dpi):
     """Apply RGB and DPI in one HID transaction when possible.
 
@@ -171,8 +185,11 @@ def apply_hardware(rgb, dpi):
 
 
 def main():
-    if not os.path.exists(DEVICE):
-        raise FileNotFoundError(f"Nie znaleziono urządzenia: {DEVICE}")
+    device = find_button_device()
+    if not device:
+        raise FileNotFoundError(
+            "Nie znaleziono interfejsu HID myszy SINOWEALTH 258a:1007"
+        )
 
     bindings, macros, rgb, dpi = load_profile()
     config_mtime = os.stat(CONFIG).st_mtime_ns
@@ -190,7 +207,7 @@ def main():
         name="HavitControl Virtual Keyboard",
     )
 
-    fd = os.open(DEVICE, os.O_RDWR)
+    fd = os.open(device, os.O_RDWR)
 
     apply_hardware(rgb, dpi)
 
