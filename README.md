@@ -8,6 +8,9 @@ przyciskom myszy Havit MS814 (identyfikator USB `258a:1007`).
 - Przypisywanie klawiszy do przycisków bocznych.
 - Makra klawiaturowe.
 - Profile z automatycznym przełączaniem na podstawie aktywnego okna.
+  W polu „Tylko dla aplikacji” wpisz np. `cs2` albo `discord`; profil z
+  wpisanym wzorcem będzie używany wyłącznie dla pasującej aplikacji. Profil
+  bez wzorca pozostaje domyślny poza przypisanymi aplikacjami.
 - Integracja z KDE Plasma/KWin.
 - Wybór DPI sprzętowego przez bezpośredni protokół HID MS814 (z opcjonalną
   próbą użycia `libratbag`).

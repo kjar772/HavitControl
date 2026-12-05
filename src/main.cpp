@@ -51,10 +51,14 @@ public:
         profileRow->addWidget(new QLabel("Profil:"));
         profileRow->addWidget(profileCombo, 1);
         auto *appPatternsRow = new QHBoxLayout;
-        appPatternsRow->addWidget(new QLabel("Aplikacje (wzorce):"));
+        appPatternsRow->addWidget(new QLabel("Tylko dla aplikacji:"));
         appPatterns = new QLineEdit;
         appPatterns->setPlaceholderText(
-            "Np. cs2, Counter-Strike — puste = bez dopasowania");
+            "Np. cs2, discord — puste = profil domyślny");
+        appPatterns->setToolTip(
+            "Wpisz fragment nazwy klasy lub tytułu okna. "
+            "Profil będzie używany tylko dla pasujących aplikacji. "
+            "Oddziel kilka wpisów przecinkami.");
         appPatternsRow->addWidget(appPatterns, 1);
         auto *newProfile = new QPushButton("Nowy");
         auto *renameProfile = new QPushButton("Zmień nazwę");
@@ -214,6 +218,10 @@ public:
                 return;
             store.setActiveProfile(name);
             saveStore();
+            auto *profile = currentProfile();
+            if (profile)
+                appPatterns->setText(
+                    profile->applicationPatterns.join(", "));
             refreshButtons();
             refreshMacros();
             refreshRgb();

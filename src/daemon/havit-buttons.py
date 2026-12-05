@@ -51,8 +51,8 @@ def load_profile():
     profiles = root.get("profiles", [])
     active_name = root.get("activeProfile", "")
 
-    # Profil ręczny jest awaryjny, gdy nic nie pasuje.
-    profile = next(
+    # Profil bez przypisanej aplikacji jest profilem domyślnym.
+    active_profile = next(
         (p for p in profiles if p.get("name") == active_name),
         None,
     )
@@ -64,6 +64,7 @@ def load_profile():
     except OSError:
         window_text = ""
 
+    matched_profile = None
     for candidate in profiles:
         patterns = candidate.get("applicationPatterns", [])
         if not isinstance(patterns, list):
@@ -73,8 +74,21 @@ def load_profile():
             and x.strip().casefold() in window_text
             for x in patterns
         ):
-            profile = candidate
+            matched_profile = candidate
             break
+
+    if matched_profile is not None:
+        profile = matched_profile
+    elif active_profile is not None and not active_profile.get(
+            "applicationPatterns", []):
+        profile = active_profile
+    else:
+        # A profile assigned to an application must not become the fallback
+        # outside that application. Prefer an unassigned profile instead.
+        profile = next(
+            (p for p in profiles if not p.get("applicationPatterns", [])),
+            active_profile,
+        )
 
     if profile is None:
         raise ValueError(
