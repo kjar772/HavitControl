@@ -136,6 +136,26 @@ def load_profile():
     return bindings, macros, profile.get("rgb", {}), profile.get("dpi", 1000)
 
 
+def apply_hardware(rgb, dpi):
+    """Apply RGB and DPI in one HID transaction when possible.
+
+    Sending RGB first and DPI immediately afterwards briefly restores the
+    factory-selected DPI from the captured packet.  During profile changes
+    that intermediate value is visible as a DPI jump.  The direct MS814
+    fallback accepts both values in one packet, so use it as the single write.
+    """
+    dpi_ok, dpi_message = _device.apply_dpi(
+        dpi, rgb.get("effect", 2), rgb
+    )
+    print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
+
+    # If DPI could not be applied, still try to keep RGB usable.  Normally
+    # the direct MS814 path above applies both settings together.
+    if not dpi_ok:
+        rgb_ok, rgb_message = _device.apply_rgb(rgb)
+        print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
+
+
 def main():
     if not os.path.exists(DEVICE):
         raise FileNotFoundError(f"Nie znaleziono urządzenia: {DEVICE}")
@@ -158,10 +178,7 @@ def main():
 
     fd = os.open(DEVICE, os.O_RDWR)
 
-    rgb_ok, rgb_message = _device.apply_rgb(rgb)
-    print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
-    dpi_ok, dpi_message = _device.apply_dpi(dpi, rgb.get("effect", 2), rgb)
-    print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
+    apply_hardware(rgb, dpi)
 
     # Owners let physical buttons and macros share a key safely.
     lock = threading.RLock()
@@ -273,11 +290,7 @@ def main():
                     rgb = new_rgb
                     dpi = new_dpi
                     if hardware_changed:
-                        rgb_ok, rgb_message = _device.apply_rgb(rgb)
-                        print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
-                        dpi_ok, dpi_message = _device.apply_dpi(
-                            dpi, rgb.get("effect", 2), rgb)
-                        print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
+                        apply_hardware(rgb, dpi)
                     config_mtime = mtime
                     window_mtime = new_window_mtime
                     print(
