@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -30,16 +31,20 @@ public:
         : store(profileStore)
     {
         setWindowTitle("HavitControl");
+        setWindowIcon(QIcon::fromTheme("havitcontrol"));
         resize(850, 620);
 
         auto *root = new QWidget;
         auto *layout = new QVBoxLayout(root);
 
         auto *heading = new QLabel("HavitControl");
+        heading->setObjectName("appTitle");
         QFont font = heading->font();
         font.setPointSize(18);
         font.setBold(true);
         heading->setFont(font);
+        auto *subtitle = new QLabel("Sterowanie myszą  •  Havit MS814");
+        subtitle->setObjectName("appSubtitle");
 
         profileCombo = new QComboBox;
         auto *profileRow = new QHBoxLayout;
@@ -138,7 +143,7 @@ public:
         macrosLayout->addWidget(eventTable, 1);
         macrosLayout->addLayout(eventButtons);
 
-        // Tab: RGB settings (local profile configuration only)
+        // Tab: RGB settings
         auto *rgbPage = new QWidget;
         auto *rgbLayout = new QVBoxLayout(rgbPage);
         auto *rgbForm = new QFormLayout;
@@ -167,16 +172,23 @@ public:
         rgbSpeed->setSuffix(" %");
 
         rgbColorButton = new QPushButton;
+        rgbCustomColor = new QCheckBox("Użyj własnego koloru zamiast palety domyślnej");
+        dpiLevel = new QComboBox;
+        dpiLevel->addItems({"1000", "2000", "3000", "4000", "6000", "7000"});
         rgbForm->addRow("Podświetlenie:", rgbEnabled);
         rgbForm->addRow("Efekt:", rgbEffect);
         rgbForm->addRow("Jasność:", rgbBrightness);
         rgbForm->addRow("Szybkość:", rgbSpeed);
         rgbForm->addRow("Kolor podstawowy:", rgbColorButton);
+        rgbForm->addRow("Paleta:", rgbCustomColor);
+        rgbForm->addRow("DPI sprzętowe:", dpiLevel);
 
         rgbLayout->addLayout(rgbForm);
         rgbLayout->addWidget(new QLabel(
-            "Ustawienia są zapisywane w profilu aplikacji. "
-            "Na tym etapie nie są wysyłane do myszy."));
+            "Efekt RGB i DPI są zapisywane w profilu i wysyłane do MS814 "
+            "przez usługę. W tej wersji sterownik MS814 obsługuje pewnie "
+            "wybór efektu; kolor, jasność i szybkość pozostają ustawieniami "
+            "profilu do dalszego mapowania protokołu."));
         rgbLayout->addStretch();
 
         tabs->addTab(buttonsPage, "Przyciski");
@@ -187,6 +199,7 @@ public:
         status->setWordWrap(true);
 
         layout->addWidget(heading);
+        layout->addWidget(subtitle);
         layout->addLayout(profileRow);
         layout->addLayout(appPatternsRow);
 	layout->addLayout(profileButtons);
@@ -240,6 +253,10 @@ public:
                 this, [this](int) { saveRgbSettings(); });
         connect(rgbSpeed, &QSpinBox::valueChanged,
                 this, [this](int) { saveRgbSettings(); });
+        connect(rgbCustomColor, &QCheckBox::toggled,
+                this, [this](bool) { saveRgbSettings(); });
+        connect(dpiLevel, &QComboBox::currentIndexChanged,
+                this, [this](int) { saveDpiSettings(); });
         connect(rgbColorButton, &QPushButton::clicked,
                 this, [this]() {
             auto *profile = currentProfile();
@@ -306,6 +323,8 @@ private:
     QSpinBox *rgbBrightness = nullptr;
     QSpinBox *rgbSpeed = nullptr;
     QPushButton *rgbColorButton = nullptr;
+    QCheckBox *rgbCustomColor = nullptr;
+    QComboBox *dpiLevel = nullptr;
 
     MouseProfile *currentProfile()
     {
@@ -375,11 +394,16 @@ private:
         rgbEffect->blockSignals(true);
         rgbBrightness->blockSignals(true);
         rgbSpeed->blockSignals(true);
+        rgbCustomColor->blockSignals(true);
+        dpiLevel->blockSignals(true);
 
         rgbEnabled->setChecked(rgb.enabled);
         rgbEffect->setCurrentIndex(rgb.effect);
         rgbBrightness->setValue(rgb.brightness);
         rgbSpeed->setValue(rgb.speed);
+        rgbCustomColor->setChecked(rgb.customColor);
+        const int dpiIndex = dpiLevel->findText(QString::number(profile->dpi));
+        dpiLevel->setCurrentIndex(dpiIndex >= 0 ? dpiIndex : 0);
 
         const QColor color(rgb.red, rgb.green, rgb.blue);
         rgbColorButton->setText(color.name().toUpper());
@@ -390,6 +414,8 @@ private:
         rgbEffect->blockSignals(false);
         rgbBrightness->blockSignals(false);
         rgbSpeed->blockSignals(false);
+        rgbCustomColor->blockSignals(false);
+        dpiLevel->blockSignals(false);
     }
 
     void saveRgbSettings()
@@ -402,7 +428,17 @@ private:
         profile->rgb.effect = rgbEffect->currentIndex();
         profile->rgb.brightness = rgbBrightness->value();
         profile->rgb.speed = rgbSpeed->value();
+        profile->rgb.customColor = rgbCustomColor->isChecked();
 
+        saveStore();
+    }
+
+    void saveDpiSettings()
+    {
+        auto *profile = currentProfile();
+        if (!profile || dpiLevel->currentText().isEmpty())
+            return;
+        profile->dpi = dpiLevel->currentText().toInt();
         saveStore();
     }
 
@@ -889,6 +925,79 @@ private:
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    app.setStyle("Fusion");
+    app.setStyleSheet(R"(
+        QWidget {
+            color: #e8edf7;
+            background: #10131b;
+            font-size: 13px;
+        }
+        QMainWindow > QWidget { background: #10131b; }
+        QLabel#appTitle {
+            color: #f3f7ff;
+            padding-top: 6px;
+        }
+        QLabel#appSubtitle { color: #77839b; padding-bottom: 8px; }
+        QComboBox, QLineEdit, QSpinBox, QTableWidget {
+            background: #191e2a;
+            border: 1px solid #30394d;
+            border-radius: 7px;
+            padding: 7px 9px;
+            selection-background-color: #7857ff;
+            selection-color: white;
+        }
+        QComboBox:hover, QLineEdit:hover, QSpinBox:hover,
+        QTableWidget:hover { border-color: #5868a0; }
+        QPushButton {
+            background: #20283a;
+            border: 1px solid #3d4965;
+            border-radius: 7px;
+            padding: 8px 13px;
+            color: #e8edf7;
+        }
+        QPushButton:hover { background: #2b3650; border-color: #8a6cff; }
+        QPushButton:pressed { background: #172033; }
+        QTabWidget::pane {
+            background: #151a25;
+            border: 1px solid #30394d;
+            border-radius: 9px;
+            top: -1px;
+        }
+        QTabBar::tab {
+            background: #191e2a;
+            color: #8995ab;
+            padding: 10px 20px;
+            margin-right: 4px;
+            border: 1px solid #30394d;
+            border-bottom: none;
+            border-top-left-radius: 7px;
+            border-top-right-radius: 7px;
+        }
+        QTabBar::tab:selected {
+            background: #26213f;
+            color: #d9d0ff;
+            border-color: #7857ff;
+        }
+        QCheckBox::indicator {
+            width: 17px; height: 17px;
+            border-radius: 4px;
+            border: 1px solid #53617b;
+            background: #191e2a;
+        }
+        QCheckBox::indicator:checked {
+            background: #7857ff;
+            border-color: #a28eff;
+        }
+        QHeaderView::section {
+            background: #20283a;
+            color: #aeb9ce;
+            border: none;
+            padding: 7px;
+        }
+        QTableWidget { gridline-color: #2b3447; }
+        QScrollBar:vertical { background: #10131b; width: 11px; }
+        QScrollBar::handle:vertical { background: #3a4660; border-radius: 5px; }
+    )");
     QCoreApplication::setOrganizationName("HavitControl");
     QCoreApplication::setApplicationName("HavitControl");
 

@@ -6,8 +6,17 @@ import sys
 import time
 import threading
 import queue
+import importlib.util
+import select
 
 from evdev import UInput, ecodes as e
+
+_device_spec = importlib.util.spec_from_file_location(
+    "havit_device",
+    os.path.join(os.path.dirname(__file__), "havit-device.py"),
+)
+_device = importlib.util.module_from_spec(_device_spec)
+_device_spec.loader.exec_module(_device)
 
 DEVICE = (
     "/dev/input/by-id/"
@@ -124,14 +133,14 @@ def load_profile():
 
         macros[name] = valid_events
 
-    return bindings, macros
+    return bindings, macros, profile.get("rgb", {}), profile.get("dpi", 1000)
 
 
 def main():
     if not os.path.exists(DEVICE):
         raise FileNotFoundError(f"Nie znaleziono urządzenia: {DEVICE}")
 
-    bindings, macros = load_profile()
+    bindings, macros, rgb, dpi = load_profile()
     config_mtime = os.stat(CONFIG).st_mtime_ns
     try:
         window_mtime = os.stat(ACTIVE_WINDOW).st_mtime_ns
@@ -147,7 +156,12 @@ def main():
         name="HavitControl Virtual Keyboard",
     )
 
-    fd = os.open(DEVICE, os.O_RDONLY)
+    fd = os.open(DEVICE, os.O_RDWR)
+
+    rgb_ok, rgb_message = _device.apply_rgb(rgb)
+    print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
+    dpi_ok, dpi_message = _device.apply_dpi(dpi, rgb.get("effect", 2), rgb)
+    print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
 
     # Owners let physical buttons and macros share a key safely.
     lock = threading.RLock()
@@ -240,10 +254,8 @@ def main():
 
     try:
         while True:
-            data = os.read(fd, 64)
-
-            if len(data) < 2 or data[0] != 0x02:
-                continue
+            ready, _, _ = select.select([fd], [], [], 0.5)
+            data = os.read(fd, 64) if ready else b""
 
             try:
                 mtime = os.stat(CONFIG).st_mtime_ns
@@ -254,9 +266,15 @@ def main():
 
                 if (mtime != config_mtime
                         or new_window_mtime != window_mtime):
-                    new_bindings, new_macros = load_profile()
+                    new_bindings, new_macros, new_rgb, new_dpi = load_profile()
                     bindings = new_bindings
                     macros = new_macros
+                    rgb = new_rgb
+                    dpi = new_dpi
+                    rgb_ok, rgb_message = _device.apply_rgb(rgb)
+                    print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
+                    dpi_ok, dpi_message = _device.apply_dpi(dpi, rgb.get("effect", 2), rgb)
+                    print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
                     config_mtime = mtime
                     window_mtime = new_window_mtime
                     print(
@@ -265,10 +283,13 @@ def main():
                     )
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 print(
-                    f"HavitControl: błąd konfiguracji: {exc}",
+                        f"HavitControl: błąd konfiguracji: {exc}",
                     file=sys.stderr,
                     flush=True,
                 )
+
+            if len(data) < 2 or data[0] != 0x02:
+                continue
 
             buttons = data[1] & 0xC0
 

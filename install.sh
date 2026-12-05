@@ -60,10 +60,17 @@ echo "==> Instalowanie plików systemowych..."
 sudo install -Dm755 "$ROOT_DIR/build/HavitControl" /usr/local/bin/HavitControl
 sudo install -Dm755 "$ROOT_DIR/build/HavitControlWindowTracker" /usr/local/bin/HavitControlWindowTracker
 sudo install -Dm755 "$ROOT_DIR/src/daemon/havit-buttons.py" /usr/local/bin/havit-buttons-new.py
+sudo install -Dm644 "$ROOT_DIR/src/daemon/havit-device.py" /usr/local/bin/havit-device.py
+if [[ -d /usr/share/libratbag ]]; then
+    sudo install -Dm644 "$ROOT_DIR/packaging/sinowealth-258a-1007.device" \
+        /usr/share/libratbag/sinowealth-258a-1007.device
+fi
 sudo install -Dm755 "$ROOT_DIR/scripts/havit-ms814-prepare" /usr/local/sbin/havit-ms814-prepare
 
 sudo install -d -m755 /etc/havitcontrol
 sudo install -d -m755 /usr/local/share/applications
+sudo install -Dm644 "$ROOT_DIR/assets/havitcontrol.svg" \
+    /usr/share/icons/hicolor/scalable/apps/havitcontrol.svg
 
 sudo tee /etc/systemd/system/havit-buttons.service >/dev/null <<'UNIT'
 [Unit]
@@ -99,7 +106,7 @@ Type=Application
 Name=HavitControl
 Comment=Konfiguracja przycisków myszy Havit
 Exec=/usr/local/bin/HavitControl
-Icon=input-mouse
+Icon=havitcontrol
 Terminal=false
 Categories=Settings;HardwareSettings;
 DESKTOP
@@ -170,6 +177,10 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 sudo systemctl daemon-reload
+if systemctl list-unit-files ratbagd.service >/dev/null 2>&1; then
+    sudo systemctl enable --now ratbagd.service || \
+        echo "UWAGA: ratbagd nie wystartował; DPI może wymagać uruchomienia go ręcznie."
+fi
 sudo systemctl enable havit-buttons.service
 if ! sudo systemctl restart havit-buttons.service; then
     echo "UWAGA: usługa przycisków nie wystartowała. Sprawdź podłączenie myszy i logi."

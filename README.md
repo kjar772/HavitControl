@@ -9,6 +9,9 @@ przyciskom myszy Havit MS814 (identyfikator USB `258a:1007`).
 - Makra klawiaturowe.
 - Profile z automatycznym przełączaniem na podstawie aktywnego okna.
 - Integracja z KDE Plasma/KWin.
+- Wybór DPI sprzętowego przez bezpośredni protokół HID MS814 (z opcjonalną
+  próbą użycia `libratbag`).
+- Stosowanie efektu RGB przez raporty HID MS814.
 
 ## Wymagania
 
@@ -31,6 +34,15 @@ obsługującą przyciski oraz usługę śledzącą aktywne okno.
 
 Po instalacji uruchom HavitControl z menu aplikacji. Przy pierwszej instalacji
 powstanie domyślny profil. Istniejące profile nie są nadpisywane.
+
+Instalator uruchamia również `ratbagd`, ale MS814 nie jest obecnie wystawiany
+przez sterownik Sinowealth w każdej wersji `libratbag`. HavitControl ma więc
+bezpośredni fallback HID dla DPI. Jeśli DPI nie reaguje, sprawdź:
+
+```sh
+systemctl status ratbagd.service
+ratbagctl list
+```
 
 Jeśli integracja KWin nie zadziała od razu, wyloguj się z KDE i zaloguj ponownie.
 
@@ -57,3 +69,17 @@ użytkownika** z `~/.config/HavitControl/`.
 - Instalator jest przeznaczony dla Arch Linux/CachyOS i KDE Plasma.
 - Nie usuwa Input Remapper ani innych narzędzi.
 - W przypadku innej myszy trzeba dostosować identyfikator USB i obsługę raportów HID.
+- Wysyłanie koloru/jasności/szybkości RGB wymaga dalszego mapowania pól raportu;
+  obecny backend obsługuje wybór efektu, jasność oraz paletę domyślną lub własny
+  kolor. Obsługa zależy od firmware myszy.
+
+## Licencja
+
+Projekt jest udostępniony na licencji MIT. Szczegóły znajdują się w pliku
+`LICENSE`.
+
+## Publikacja i rozwój
+
+HavitControl jest projektem społecznościowym. Raporty HID w `research/` służą
+do odtwarzania protokołu MS814; nie dołączamy binarnego oprogramowania
+fabrycznego myszy.

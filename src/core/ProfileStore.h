@@ -43,6 +43,7 @@ struct RgbSettings
     int red = 255;
     int green = 0;
     int blue = 0;
+    bool customColor = false;
 
     QJsonObject toJson() const;
     static RgbSettings fromJson(const QJsonObject &json);
@@ -55,6 +56,7 @@ struct MouseProfile
     QJsonObject buttonBindings;
     QVector<Macro> macros;
     RgbSettings rgb;
+    int dpi = 1000;
 
     QJsonObject toJson() const;
     static MouseProfile fromJson(const QJsonObject &json);

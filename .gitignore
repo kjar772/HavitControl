@@ -4,3 +4,10 @@ __pycache__/
 *.backup
 *.before-*
 *.pre-*
+*.tar.gz
+.venv/
+research/m601-protocol/.git/
+research/m601-protocol/__pycache__/
+**/__pycache__/
+research/ms814-software/
+research/m601-protocol/
