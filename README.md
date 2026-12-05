@@ -80,6 +80,5 @@ Projekt jest udostępniony na licencji MIT. Szczegóły znajdują się w pliku
 
 ## Publikacja i rozwój
 
-HavitControl jest projektem społecznościowym. Raporty HID w `research/` służą
-do odtwarzania protokołu MS814; nie dołączamy binarnego oprogramowania
-fabrycznego myszy.
+HavitControl jest projektem społecznościowym. Backend korzysta z protokołu HID
+myszy MS814; nie dołączamy binarnego oprogramowania fabrycznego myszy.
