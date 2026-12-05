@@ -267,14 +267,17 @@ def main():
                 if (mtime != config_mtime
                         or new_window_mtime != window_mtime):
                     new_bindings, new_macros, new_rgb, new_dpi = load_profile()
+                    hardware_changed = (new_rgb != rgb or new_dpi != dpi)
                     bindings = new_bindings
                     macros = new_macros
                     rgb = new_rgb
                     dpi = new_dpi
-                    rgb_ok, rgb_message = _device.apply_rgb(rgb)
-                    print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
-                    dpi_ok, dpi_message = _device.apply_dpi(dpi, rgb.get("effect", 2), rgb)
-                    print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
+                    if hardware_changed:
+                        rgb_ok, rgb_message = _device.apply_rgb(rgb)
+                        print(f"HavitControl: {rgb_message}", file=sys.stderr, flush=True)
+                        dpi_ok, dpi_message = _device.apply_dpi(
+                            dpi, rgb.get("effect", 2), rgb)
+                        print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
                     config_mtime = mtime
                     window_mtime = new_window_mtime
                     print(

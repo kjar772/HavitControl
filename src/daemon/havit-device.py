@@ -51,13 +51,20 @@ def _send_factory_settings(fd, effect=None, dpi_code=None, rgb=None):
     if effect is not None:
         settings[53] = max(0, min(int(effect), 3))
     if dpi_code is not None:
-        settings[13:18] = bytes([dpi_code] * 5)
+        # Six hardware slots, in the order used by the MS814 DPI button.
+        # Keep the complete factory table; only select the requested slot.
+        dpi_slots = (9, 19, 29, 39, 51, 53)
+        settings[13:19] = bytes(dpi_slots)
+        slot = (9, 19, 29, 39, 51, 53).index(dpi_code) + 1
+        settings[11] = (settings[11] & 0x0F) | (slot << 4)
     if rgb is not None and bool(rgb.get("customColor", False)):
         color = bytes(
             max(0, min(int(rgb.get(channel, 0)), 255))
             for channel in ("red", "green", "blue")
         )
-        settings[29:44] = color * 5       # DPI indicator colours
+        # Keep the factory DPI-indicator palette intact.  The mouse uses this
+        # table for the three flashes after the physical DPI button is pressed;
+        # it must not be replaced by the main lighting colour.
         settings[57:60] = color           # steady
         settings[62:83] = color * 7       # breathing
         settings[86:101] = color * 5      # colourful flow
@@ -132,14 +139,15 @@ def apply_rgb(settings):
 
 _DPI_CODES = {
     # Values observed in the MS814 factory-program packets.  The device stores
-    # five DPI slots in the settings report, so writing all slots also makes
+    # six DPI slots in the settings report, so writing the complete table
+    # keeps the physical DPI button functional.
     # the selected value effective regardless of the currently active slot.
     1000: 9,
     2000: 19,
     3000: 29,
     4000: 39,
     6000: 51,
-    7000: 61,
+    7000: 53,
 }
 
 
