@@ -179,6 +179,8 @@ public:
         rgbCustomColor = new QCheckBox("Użyj własnego koloru zamiast palety domyślnej");
         dpiLevel = new QComboBox;
         dpiLevel->addItems({"1000", "2000", "3000", "4000", "6000", "7000"});
+        pollingRate = new QComboBox;
+        pollingRate->addItems({"125 Hz", "250 Hz", "500 Hz", "1000 Hz"});
         rgbForm->addRow("Podświetlenie:", rgbEnabled);
         rgbForm->addRow("Efekt:", rgbEffect);
         rgbForm->addRow("Jasność:", rgbBrightness);
@@ -186,6 +188,7 @@ public:
         rgbForm->addRow("Kolor podstawowy:", rgbColorButton);
         rgbForm->addRow("Paleta:", rgbCustomColor);
         rgbForm->addRow("DPI sprzętowe:", dpiLevel);
+        rgbForm->addRow("Polling rate:", pollingRate);
 
         rgbLayout->addLayout(rgbForm);
         rgbLayout->addWidget(new QLabel(
@@ -265,6 +268,8 @@ public:
                 this, [this](bool) { saveRgbSettings(); });
         connect(dpiLevel, &QComboBox::currentIndexChanged,
                 this, [this](int) { saveDpiSettings(); });
+        connect(pollingRate, &QComboBox::currentIndexChanged,
+                this, [this](int) { savePollingRateSettings(); });
         connect(rgbColorButton, &QPushButton::clicked,
                 this, [this]() {
             auto *profile = currentProfile();
@@ -333,6 +338,7 @@ private:
     QPushButton *rgbColorButton = nullptr;
     QCheckBox *rgbCustomColor = nullptr;
     QComboBox *dpiLevel = nullptr;
+    QComboBox *pollingRate = nullptr;
 
     MouseProfile *currentProfile()
     {
@@ -404,6 +410,7 @@ private:
         rgbSpeed->blockSignals(true);
         rgbCustomColor->blockSignals(true);
         dpiLevel->blockSignals(true);
+        pollingRate->blockSignals(true);
 
         rgbEnabled->setChecked(rgb.enabled);
         rgbEffect->setCurrentIndex(rgb.effect);
@@ -412,6 +419,9 @@ private:
         rgbCustomColor->setChecked(rgb.customColor);
         const int dpiIndex = dpiLevel->findText(QString::number(profile->dpi));
         dpiLevel->setCurrentIndex(dpiIndex >= 0 ? dpiIndex : 0);
+        const int pollingIndex = pollingRate->findText(
+            QString::number(profile->pollingRate) + " Hz");
+        pollingRate->setCurrentIndex(pollingIndex >= 0 ? pollingIndex : 3);
 
         const QColor color(rgb.red, rgb.green, rgb.blue);
         rgbColorButton->setText(color.name().toUpper());
@@ -424,6 +434,7 @@ private:
         rgbSpeed->blockSignals(false);
         rgbCustomColor->blockSignals(false);
         dpiLevel->blockSignals(false);
+        pollingRate->blockSignals(false);
     }
 
     void saveRgbSettings()
@@ -447,6 +458,15 @@ private:
         if (!profile || dpiLevel->currentText().isEmpty())
             return;
         profile->dpi = dpiLevel->currentText().toInt();
+        saveStore();
+    }
+
+    void savePollingRateSettings()
+    {
+        auto *profile = currentProfile();
+        if (!profile || pollingRate->currentText().isEmpty())
+            return;
+        profile->pollingRate = pollingRate->currentText().split(' ').first().toInt();
         saveStore();
     }
 

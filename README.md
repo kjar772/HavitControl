@@ -12,6 +12,7 @@ official software.
 - Side-button remapping to keyboard keys or macros.
 - Keyboard macros with configurable delays.
 - Six hardware DPI levels: 1000, 2000, 3000, 4000, 6000, and 7000 DPI.
+- Per-profile polling rate: 125, 250, 500, or 1000 Hz.
 - RGB effects, brightness, and custom or factory colour palettes.
 - Separate profiles for games and applications.
 - Automatic profile switching from the active window on KDE Plasma/KWin.

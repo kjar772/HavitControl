@@ -113,7 +113,8 @@ QJsonObject MouseProfile::toJson() const
         {"buttonBindings", buttonBindings},
         {"macros", macroArray},
         {"rgb", rgb.toJson()},
-        {"dpi", qBound(100, dpi, 10000)}
+        {"dpi", qBound(100, dpi, 10000)},
+        {"pollingRate", pollingRate}
     };
 }
 
@@ -123,6 +124,10 @@ MouseProfile MouseProfile::fromJson(const QJsonObject &json)
     profile.name = json.value("name").toString("Nowy profil");
     profile.rgb = RgbSettings::fromJson(json.value("rgb").toObject());
     profile.dpi = qBound(100, json.value("dpi").toInt(1000), 10000);
+    const int pollingRate = json.value("pollingRate").toInt(500);
+    if (pollingRate == 125 || pollingRate == 250 ||
+        pollingRate == 500 || pollingRate == 1000)
+        profile.pollingRate = pollingRate;
 
     for (const auto &value :
          json.value("applicationPatterns").toArray()) {

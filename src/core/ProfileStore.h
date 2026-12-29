@@ -57,6 +57,7 @@ struct MouseProfile
     QVector<Macro> macros;
     RgbSettings rgb;
     int dpi = 1000;
+    int pollingRate = 500;
 
     QJsonObject toJson() const;
     static MouseProfile fromJson(const QJsonObject &json);

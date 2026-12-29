@@ -9,8 +9,6 @@ fields are deliberately kept intact.
 import base64
 import fcntl
 import os
-import shutil
-import subprocess
 
 
 VENDOR_ID = 0x258A
@@ -30,7 +28,8 @@ _REPORTS = (
 )
 
 
-def _send_factory_settings(fd, effect=None, dpi_code=None, rgb=None):
+def _send_factory_settings(fd, effect=None, dpi_code=None, rgb=None,
+                           polling_rate=None):
     """Send the complete 520-byte configuration transaction used by MS814."""
     # Report 5 selects the writable profile/mode.  Reports 4 are 520 bytes;
     # the short captures above contain the meaningful prefix and the rest is
@@ -57,6 +56,13 @@ def _send_factory_settings(fd, effect=None, dpi_code=None, rgb=None):
         settings[13:19] = bytes(dpi_slots)
         slot = (9, 19, 29, 39, 51, 53).index(dpi_code) + 1
         settings[11] = (settings[11] & 0x0F) | (slot << 4)
+    if polling_rate is not None:
+        polling_codes = {125: 1, 250: 2, 500: 3, 1000: 4}
+        code = polling_codes.get(int(polling_rate))
+        if code is None:
+            raise ValueError(f"Nieobsługiwany polling rate: {polling_rate} Hz")
+        # The low nibble is the report-rate code; preserve the upper flags.
+        settings[10] = (settings[10] & 0xF0) | code
     if rgb is not None and bool(rgb.get("customColor", False)):
         color = bytes(
             max(0, min(int(rgb.get(channel, 0)), 255))
@@ -151,7 +157,7 @@ _DPI_CODES = {
 }
 
 
-def _apply_dpi_hid(dpi, effect=None, rgb=None):
+def _apply_dpi_hid(dpi, effect=None, rgb=None, polling_rate=None):
     """Apply MS814 DPI through its factory HID settings packet."""
     dpi = int(dpi)
     code = _DPI_CODES.get(dpi)
@@ -162,38 +168,21 @@ def _apply_dpi_hid(dpi, effect=None, rgb=None):
     if fd is None:
         return False, "Nie znaleziono interfejsu HID MS814 (258a:1007)."
     try:
-        _send_factory_settings(fd, effect=effect, dpi_code=code, rgb=rgb)
-        return True, f"DPI ustawione bezpośrednio na {dpi}."
+        _send_factory_settings(fd, effect=effect, dpi_code=code, rgb=rgb,
+                               polling_rate=polling_rate)
+        return True, f"DPI ustawione bezpośrednio na {dpi}, polling rate " \
+                     f"{polling_rate or 1000} Hz."
     except OSError as exc:
         return False, f"Nie udało się wysłać DPI: {exc}"
     finally:
         os.close(fd)
 
 
-def apply_dpi(dpi, effect=None, rgb=None):
-    """Set DPI through ratbag, with a direct MS814 HID fallback."""
-    if not shutil.which("ratbagctl"):
-        return False, "Brak ratbagctl — DPI nie zostało zastosowane."
-    try:
-        listed = subprocess.run(
-            ["ratbagctl", "list"], capture_output=True, text=True,
-            timeout=3, check=False,
-        )
-        device = ""
-        for line in listed.stdout.splitlines():
-            if "SINOWEALTH" in line.upper() or "258A:1007" in line.upper():
-                device = line.split(" - ", 1)[0].strip()
-                break
-        if not device:
-            return _apply_dpi_hid(dpi, effect, rgb)
-        result = subprocess.run(
-            ["ratbagctl", device, "profile", "0", "resolution", "0",
-             "dpi", "set", str(int(dpi))],
-            capture_output=True, text=True, timeout=5, check=False,
-        )
-        if result.returncode:
-            detail = (result.stderr or result.stdout).strip()
-            return False, f"Nie udało się ustawić DPI: {detail}"
-        return True, f"DPI ustawione na {int(dpi)}."
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-        return _apply_dpi_hid(dpi, effect, rgb)
+def apply_dpi(dpi, effect=None, rgb=None, polling_rate=500):
+    """Set DPI, RGB and polling rate through the MS814 HID protocol.
+
+    The 258a:1007 variant uses a vendor-specific report layout, so the
+    direct transaction is authoritative even when ratbagd happens to list
+    the device.
+    """
+    return _apply_dpi_hid(dpi, effect, rgb, polling_rate)

@@ -145,7 +145,8 @@ def load_profile():
 
         macros[name] = valid_events
 
-    return bindings, macros, profile.get("rgb", {}), profile.get("dpi", 1000)
+    return (bindings, macros, profile.get("rgb", {}),
+            profile.get("dpi", 1000), profile.get("pollingRate", 500))
 
 
 def find_button_device():
@@ -164,7 +165,7 @@ def find_button_device():
     return ""
 
 
-def apply_hardware(rgb, dpi):
+def apply_hardware(rgb, dpi, polling_rate):
     """Apply RGB and DPI in one HID transaction when possible.
 
     Sending RGB first and DPI immediately afterwards briefly restores the
@@ -173,7 +174,7 @@ def apply_hardware(rgb, dpi):
     fallback accepts both values in one packet, so use it as the single write.
     """
     dpi_ok, dpi_message = _device.apply_dpi(
-        dpi, rgb.get("effect", 2), rgb
+        dpi, rgb.get("effect", 2), rgb, polling_rate
     )
     print(f"HavitControl: {dpi_message}", file=sys.stderr, flush=True)
 
@@ -191,7 +192,7 @@ def main():
             "Nie znaleziono interfejsu HID myszy SINOWEALTH 258a:1007"
         )
 
-    bindings, macros, rgb, dpi = load_profile()
+    bindings, macros, rgb, dpi, polling_rate = load_profile()
     config_mtime = os.stat(CONFIG).st_mtime_ns
     try:
         window_mtime = os.stat(ACTIVE_WINDOW).st_mtime_ns
@@ -209,7 +210,7 @@ def main():
 
     fd = os.open(device, os.O_RDWR)
 
-    apply_hardware(rgb, dpi)
+    apply_hardware(rgb, dpi, polling_rate)
 
     # Owners let physical buttons and macros share a key safely.
     lock = threading.RLock()
@@ -314,14 +315,17 @@ def main():
 
                 if (mtime != config_mtime
                         or new_window_mtime != window_mtime):
-                    new_bindings, new_macros, new_rgb, new_dpi = load_profile()
-                    hardware_changed = (new_rgb != rgb or new_dpi != dpi)
+                    (new_bindings, new_macros, new_rgb, new_dpi,
+                     new_polling_rate) = load_profile()
+                    hardware_changed = (new_rgb != rgb or new_dpi != dpi or
+                                        new_polling_rate != polling_rate)
                     bindings = new_bindings
                     macros = new_macros
                     rgb = new_rgb
                     dpi = new_dpi
+                    polling_rate = new_polling_rate
                     if hardware_changed:
-                        apply_hardware(rgb, dpi)
+                        apply_hardware(rgb, dpi, polling_rate)
                     config_mtime = mtime
                     window_mtime = new_window_mtime
                     print(
